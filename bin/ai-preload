@@ -1,0 +1,17 @@
+#!/bin/bash
+# Load the chat model into GPU memory and keep it there (no 20-second wait on your first question).
+# Also warms up Whisper so the first voice message is fast.
+. /etc/private-ai.conf
+
+curl -s -m 600 http://127.0.0.1:11434/api/generate \
+  -d "{\"model\":\"$MODEL\",\"keep_alive\":-1}" >/dev/null && echo "loaded $MODEL"
+
+if [ "$VOICE" = yes ]; then
+  python3 -c 'import wave; w=wave.open("/tmp/silence.wav","wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\x00\x00"*16000); w.close()'
+  docker cp /tmp/silence.wav speaches:/tmp/silence.wav >/dev/null 2>&1
+  for i in 1 2 3; do
+    docker exec speaches curl -s -m 300 -o /dev/null -F file=@/tmp/silence.wav -F model="$WHISPER_MODEL" \
+      http://localhost:8000/v1/audio/transcriptions && { echo "loaded whisper (voice input)"; break; }
+    sleep 15   # speaches may still be starting
+  done
+fi

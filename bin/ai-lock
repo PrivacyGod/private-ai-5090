@@ -1,0 +1,13 @@
+#!/bin/bash
+# Stop every AI service and lock the encrypted vault.
+# The watchdog stays quiet while /run/ai-locked exists.
+. /etc/private-ai.conf
+sudo touch /run/ai-locked
+docker stop open-webui searxng speaches nymvpn ollama >/dev/null 2>&1 || true
+if [ "$VAULT" = yes ]; then
+  if mountpoint -q "$DATA"; then sudo umount "$DATA"; fi
+  if [ -e /dev/mapper/aivault ]; then sudo cryptsetup close aivault; fi
+  echo "AI stopped and vault locked."
+else
+  echo "AI stopped."
+fi

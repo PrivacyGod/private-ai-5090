@@ -1,0 +1,9 @@
+#!/bin/bash
+# Fail-closed egress: Open WebUI (.11), SearXNG (.12) and Speaches (.14) may only talk to the
+# private Docker network. Their only way to the internet is the nymvpn container (.13), which
+# sends everything through the Nym tunnel. Safe to run repeatedly (Docker can reset these rules).
+NET=172.30.0.0/24
+for ip in 172.30.0.11 172.30.0.12 172.30.0.14; do
+  iptables -C DOCKER-USER -s "$ip" ! -d "$NET" -j DROP 2>/dev/null \
+    || iptables -I DOCKER-USER -s "$ip" ! -d "$NET" -j DROP
+done

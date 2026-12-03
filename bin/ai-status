@@ -1,0 +1,24 @@
+#!/bin/bash
+# One-screen health check: vault, containers, VPN, loaded model, GPU memory.
+. /etc/private-ai.conf
+echo "== vault"
+if [ "$VAULT" = yes ]; then
+  mountpoint -q "$DATA" && echo "unlocked ($DATA)" || echo "LOCKED - run: ai-unlock"
+else
+  echo "no vault (data in $DATA, not encrypted)"
+fi
+[ -e /run/ai-locked ] && echo "(ai-lock flag set: watchdog paused)"
+echo "== containers"
+docker ps -a --filter name='^(ollama|open-webui|searxng|nymvpn|speaches)$' --format '{{.Names}}\t{{.Status}}'
+if [ "$NYM" = yes ]; then
+  echo "== nym"
+  docker exec nymvpn nym-vpnc status 2>/dev/null | head -1 || echo "not running"
+fi
+echo "== model"
+docker exec ollama ollama ps 2>/dev/null || echo "ollama not running"
+echo "== gpu"
+nvidia-smi --query-gpu=index,name,memory.used,memory.total,temperature.gpu,power.draw --format=csv,noheader
+if command -v tailscale >/dev/null; then
+  echo "== tailscale"
+  tailscale serve status 2>/dev/null | head -3
+fi

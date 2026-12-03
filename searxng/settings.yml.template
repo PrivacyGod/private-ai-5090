@@ -1,0 +1,36 @@
+# SearXNG settings. install.sh replaces __SECRET__ with a random key.
+use_default_settings: true
+general:
+  instance_name: "private-search"
+  enable_metrics: false
+server:
+  secret_key: "__SECRET__"
+  limiter: false
+  image_proxy: false
+  public_instance: false
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+outgoing:
+  request_timeout: 10.0
+  max_request_timeout: 25.0
+  # Every search goes through the Nym container. If Nym is down, searches fail (no leak).
+  proxies:
+    all://:
+      - http://nymvpn:8118
+engines:
+  # These two block most VPN exit IPs, so they only add timeouts.
+  - name: duckduckgo
+    disabled: true
+  - name: qwant
+    disabled: true
+  - name: bing
+    disabled: false
+  - name: wikipedia
+    disabled: false
+  - name: startpage
+    disabled: false
+  - name: mojeek
+    disabled: false

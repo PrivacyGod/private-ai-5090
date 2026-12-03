@@ -1,0 +1,36 @@
+#!/bin/bash
+# Runs every 3 minutes (systemd timer). Keeps the AI running while you're away:
+# re-applies the firewall, restarts stopped containers, reconnects Nym, reloads the model.
+# Does nothing while the vault is locked or after ai-lock.
+. /etc/private-ai.conf
+log(){ logger -t ai-watchdog "$*"; echo "$*"; }
+
+[ -e /run/ai-locked ] && exit 0
+if [ "$VAULT" = yes ]; then mountpoint -q "$DATA" || exit 0; fi
+
+/usr/local/bin/ai-firewall
+
+containers="ollama"
+[ "$VOICE" = yes ] && containers="$containers speaches"
+[ "$NYM" = yes ] && containers="$containers nymvpn searxng"
+containers="$containers open-webui"
+
+restarted_ollama=0
+for c in $containers; do
+  if [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" != "true" ]; then
+    if docker start "$c" >/dev/null 2>&1; then log "restarted $c"; else log "FAILED to start $c"; fi
+    [ "$c" = ollama ] && restarted_ollama=1
+    [ "$c" = nymvpn ] && sleep 5
+  fi
+done
+
+if [ "$NYM" = yes ] && ! docker exec nymvpn nym-vpnc status 2>/dev/null | grep -q "^State: Connected"; then
+  docker exec nymvpn nym-vpnc connect >/dev/null 2>&1 && log "Nym VPN was down - reconnecting"
+fi
+
+loaded=$(curl -s -m 10 http://127.0.0.1:11434/api/ps | grep -o '"name":"[^"]*"' | wc -l)
+if [ "$restarted_ollama" = 1 ] || [ "$loaded" -lt 1 ]; then
+  log "chat model not loaded - preloading"
+  /usr/local/bin/ai-preload >/dev/null 2>&1
+fi
+exit 0

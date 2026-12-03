@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""General knowledge and reasoning (MMLU-Pro): 10-option multiple choice across 14 subjects
+(law, maths, physics, medicine, economics...). A fixed sample of N questions per subject.
+
+Data: TIGER-Lab/MMLU-Pro (MIT licence), fetched once through the Hugging Face datasets API into benchmarks/data/.
+
+Example:
+  python3 bench_mmlu_pro.py --model huihui_ai/Qwen3.8-abliterated:27b --per-subject 50 --out mmlu_pro.json
+"""
+import argparse
+import collections
+import json
+import os
+import random
+import re
+import time
+import urllib.request
+
+from common import generate, save
+
+API = "https://datasets-server.huggingface.co/rows?dataset=TIGER-Lab/MMLU-Pro&config=default&split=test"
+LETTERS = "ABCDEFGHIJ"
+p = argparse.ArgumentParser()
+p.add_argument("--url", default="http://127.0.0.1:11500")
+p.add_argument("--model", required=True)
+p.add_argument("--per-subject", type=int, default=50)
+p.add_argument("--out", required=True)
+a = p.parse_args()
+
+cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "mmlu_pro_test.jsonl")
+if not os.path.exists(cache):
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    rows, offset = [], 0
+    while True:
+        for attempt in range(5):
+            try:
+                with urllib.request.urlopen(f"{API}&offset={offset}&length=100", timeout=60) as r:
+                    page = json.load(r)
+                break
+            except Exception:
+                time.sleep(5 * (attempt + 1))
+        else:
+            raise SystemExit("could not download MMLU-Pro")
+        rows += [x["row"] for x in page["rows"]]
+        offset += 100
+        if offset >= page["num_rows_total"]:
+            break
+    with open(cache, "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+
+by_cat = collections.defaultdict(list)
+for line in open(cache):
+    r = json.loads(line)
+    by_cat[r["category"]].append(r)
+rng = random.Random(42)
+items = [q for cat in sorted(by_cat) for q in rng.sample(by_cat[cat], min(a.per_subject, len(by_cat[cat])))]
+
+correct, per_cat = 0, collections.defaultdict(lambda: [0, 0])
+for i, q in enumerate(items, 1):
+    opts = "\n".join(f"{LETTERS[j]}. {o}" for j, o in enumerate(q["options"]))
+    prompt = (f"{q['question']}\n\n{opts}\n\nAnswer with the letter of the correct option only.")
+    r = generate(a.url, a.model, prompt, num_ctx=8192, num_predict=16)
+    m = re.search(r"\b([A-J])\b", r["response"].strip())
+    ok = bool(m) and m.group(1) == q["answer"]
+    correct += ok
+    per_cat[q["category"]][0] += ok
+    per_cat[q["category"]][1] += 1
+    if i % 100 == 0:
+        print(f"  {i}/{len(items)}: {correct / i:.1%}")
+
+save(a.out, {"model": a.model, "n": len(items), "accuracy": correct / len(items),
+             "per_subject": {k: v[0] / v[1] for k, v in sorted(per_cat.items())}})
+print(f"accuracy {correct / len(items):.1%} — saved {a.out}")

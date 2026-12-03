@@ -1,0 +1,6 @@
+[Unit]
+Description=Delete Open WebUI voice recordings after transcription
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ai-purge-voice

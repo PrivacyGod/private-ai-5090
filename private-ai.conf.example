@@ -1,0 +1,24 @@
+# /etc/private-ai.conf — written by install.sh, read by every ai-* script.
+# Edit by hand if you know what you're doing, then run: ai-lock && ai-unlock
+
+# Hardware profile: 1gpu (one RTX 5090, Q4 model) or 2gpu (two RTX 5090, Q8 model)
+PROFILE=2gpu
+
+# Where all AI data lives (models, chats, settings). With VAULT=yes this is the mount point of the encrypted vault.
+DATA=/srv/ai
+
+# Encrypted vault (LUKS2 file). Strongly recommended.
+VAULT=yes
+VAULT_IMG=/srv/ai-vault.img
+
+# Optional modules
+NYM=yes          # private web search through NymVPN (needs a Nym account)
+VOICE=yes        # voice input with Whisper on the GPU
+TAILSCALE=yes    # reach the AI from your phone/laptop anywhere
+
+# Models
+MODEL=huihui_ai/Qwen3.8-abliterated:27b-q8_0
+CONTEXT=262144
+EMBED_MODEL=qwen3-embedding:4b
+WHISPER_MODEL=Systran/faster-whisper-large-v3
+WHISPER_COMPUTE=float16

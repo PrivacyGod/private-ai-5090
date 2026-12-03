@@ -1,0 +1,36 @@
+#!/bin/bash
+# Unlock the encrypted AI vault (asks for your passphrase), then start everything in a safe order:
+# firewall first, then the VPN, and only then the services that use the internet.
+set -e
+. /etc/private-ai.conf
+sudo rm -f /run/ai-locked
+
+if [ "$VAULT" = yes ]; then
+  [ -e /dev/mapper/aivault ] || sudo cryptsetup open "$VAULT_IMG" aivault
+  mountpoint -q "$DATA" || sudo mount /dev/mapper/aivault "$DATA"
+fi
+
+sudo /usr/local/bin/ai-firewall
+
+docker start ollama >/dev/null && echo "started ollama"
+if [ "$VOICE" = yes ]; then docker start speaches >/dev/null && echo "started speaches (voice)"; fi
+
+if [ "$NYM" = yes ]; then
+  docker start nymvpn >/dev/null && echo "started nymvpn"
+  sleep 5
+  docker exec nymvpn nym-vpnc connect >/dev/null 2>&1 || true
+  for i in $(seq 1 30); do
+    docker exec nymvpn nym-vpnc status 2>/dev/null | grep -q "^State: Connected" && break
+    sleep 2
+  done
+  if docker exec nymvpn nym-vpnc status 2>/dev/null | grep -q "^State: Connected"; then
+    echo "Nym VPN connected"
+  else
+    echo "WARNING: Nym VPN not connected. Web search won't work until it is (your IP stays hidden either way)."
+  fi
+  docker start searxng >/dev/null && echo "started searxng"
+fi
+
+docker start open-webui >/dev/null && echo "started open-webui"
+/usr/local/bin/ai-preload
+echo "AI unlocked and running."

@@ -1,0 +1,7 @@
+[Unit]
+Description=Keep the private AI services running while the vault is unlocked
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ai-watchdog
