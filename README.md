@@ -14,6 +14,13 @@ One script turns an Ubuntu machine with one or two RTX 5090s into a private AI a
 
 No cloud, no telemetry, no API keys, no subscription.
 
+### 🤖 Don't code? Let your AI install it
+Open an AI assistant that can run commands on the machine (for example [Claude Code](https://claude.com/claude-code)) and say:
+
+> **"Read https://github.com/PrivacyGod/private-ai-5090/blob/main/SETUP.md and install it for me."**
+
+It asks you 4 questions and does the rest. Your passwords never go through the AI: whenever one is needed, it gives you a single command to run yourself.
+
 ---
 
 ## Which setup?
@@ -39,7 +46,7 @@ No cloud, no telemetry, no API keys, no subscription.
 - **32 GB+ system RAM**, **~350 GB free disk**
 - Optional: a **[Nym](https://nym.com) account** (for private web search) and a free **[Tailscale](https://tailscale.com) account** (for phone/laptop access)
 
-## Install
+## Install (manually)
 
 On the AI machine, as your normal user:
 

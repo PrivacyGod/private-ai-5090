@@ -11,6 +11,11 @@
 #
 # Every step explains what it does before doing it. Re-running is safe: containers are recreated,
 # existing data and models are kept.
+#
+# Unattended / AI-assistant mode (see SETUP.md): AUTO=1 takes every answer from these variables
+# instead of asking: PROFILE=1gpu|2gpu WANT_VAULT WANT_NYM WANT_VOICE WANT_TS WANT_HARDEN (y/n) VAULT_SIZE (GB).
+# Steps that need a secret (vault passphrase, Nym phrase, Tailscale login) can't be done by an AI:
+# without a terminal they're printed as "HUMAN STEP:" lines with the exact command for the person to run.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -26,7 +31,12 @@ say(){ printf '  %s\n' "$*"; }
 warn(){ printf '\033[33m  ! %s\033[0m\n' "$*"; }
 die(){ printf '\033[31m  ✗ %s\033[0m\n' "$*"; exit 1; }
 ok(){ printf '\033[32m  ✓ %s\033[0m\n' "$*"; }
-ask(){ # ask "question" default -> echoes answer
+AUTO=${AUTO:-0}
+TTY=0; [ -t 0 ] && TTY=1      # is a person typing in a terminal?
+HUMAN=()                      # steps only the person can do
+human(){ HUMAN+=("$1"); printf '\033[36m  HUMAN STEP: %s\033[0m\n' "$1"; }
+ask(){ # ask "question" default -> echoes answer (AUTO=1: the default, i.e. the preset answer)
+  if [ "$AUTO" = 1 ]; then echo "$2"; return; fi
   local a; read -rp "  $1 [$2]: " a; echo "${a:-$2}"; }
 yes_no(){ # yes_no "question" y|n -> returns 0 for yes
   local a; a=$(ask "$1 (y/n)" "$2"); [[ "$a" =~ ^[Yy] ]]; }
@@ -42,15 +52,19 @@ bold "Private AI on RTX 5090 — installer"
 [ "$EUID" -eq 0 ] && die "Run as your normal user (the script uses sudo when needed), not as root."
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || warn "Tested on Ubuntu 24.04 only. You're on ${PRETTY_NAME:-unknown}."
-sudo -v || die "This user needs sudo rights."
+if ! sudo -n true 2>/dev/null; then
+  if [ "$TTY" = 1 ]; then sudo -v || die "This user needs sudo rights."
+  else die "HUMAN STEP: sudo needs your password, which an AI can't type. Run the installer yourself in a terminal (the AI will give you the exact command)."; fi
+fi
 
 if ! command -v nvidia-smi >/dev/null || ! nvidia-smi >/dev/null 2>&1; then
   warn "No working NVIDIA driver found."
   say "RTX 50-series cards need the open driver, version 570 or newer."
-  if yes_no "Install the recommended driver now? (you'll need to reboot and run this script again)" y; then
+  if yes_no "Install the recommended driver now? (you'll need to reboot and run this script again)" "${WANT_DRIVER:-y}"; then
     sudo apt-get update && sudo apt-get install -y ubuntu-drivers-common
     sudo ubuntu-drivers install
-    ok "Driver installed. Reboot (sudo reboot), then run ./install.sh again."
+    ok "Driver installed."
+    human "Reboot the machine (sudo reboot), then run the installer again."
   fi
   exit 1
 fi
@@ -65,16 +79,16 @@ bold "== Choose your setup"
 DEFAULT_PROFILE=1gpu; [ "$GPUS" -ge 2 ] && [ "$VRAM" -ge 60 ] && DEFAULT_PROFILE=2gpu
 say "1gpu = one RTX 5090 (32 GB): Qwen3.8 27B abliterated, Q4  (17.7 GB, fast, small quality loss)"
 say "2gpu = two RTX 5090 (64 GB): Qwen3.8 27B abliterated, Q8  (30 GB, near-original quality)"
-PROFILE=$(ask "Profile (1gpu/2gpu)" "$DEFAULT_PROFILE")
+PROFILE=$(ask "Profile (1gpu/2gpu)" "${PROFILE:-$DEFAULT_PROFILE}")
 [[ "$PROFILE" =~ ^(1gpu|2gpu)$ ]] || die "Profile must be 1gpu or 2gpu."
 
 say ""
 say "Optional modules (recommended: all yes):"
-VAULT=n; yes_no "Encrypted vault for all AI data (chats, memories, models)?" y && VAULT=y
-NYM=n;   yes_no "Private web search through NymVPN? (needs a Nym account + its recovery phrase)" y && NYM=y
-VOICE=n; yes_no "Voice input (Whisper large-v3 on the GPU, audio never leaves the machine)?" y && VOICE=y
-TS=n;    yes_no "Tailscale, to use it from your phone/laptop anywhere?" y && TS=y
-HARDEN=n; yes_no "Harden the machine (firewall, SSH keys only, no auto reboots, no driver auto-updates)?" y && HARDEN=y
+VAULT=n; yes_no "Encrypted vault for all AI data (chats, memories, models)?" "${WANT_VAULT:-y}" && VAULT=y
+NYM=n;   yes_no "Private web search through NymVPN? (needs a Nym account + its recovery phrase)" "${WANT_NYM:-y}" && NYM=y
+VOICE=n; yes_no "Voice input (Whisper large-v3 on the GPU, audio never leaves the machine)?" "${WANT_VOICE:-y}" && VOICE=y
+TS=n;    yes_no "Tailscale, to use it from your phone/laptop anywhere?" "${WANT_TS:-y}" && TS=y
+HARDEN=n; yes_no "Harden the machine (firewall, SSH keys only, no auto reboots, no driver auto-updates)?" "${WANT_HARDEN:-y}" && HARDEN=y
 
 if [ "$PROFILE" = 2gpu ]; then
   MODEL=huihui_ai/Qwen3.8-abliterated:27b-q8_0; CONTEXT=262144; WHISPER_COMPUTE=float16
@@ -137,7 +151,7 @@ if [ "$HARDEN" = y ]; then
 
   if [ -s "$HOME/.ssh/authorized_keys" ]; then
     say "SSH: password login and root login will be turned off. Only SSH keys for user '$USER' will work."
-    if yes_no "Make sure your key login works BEFORE saying yes. Apply?" y; then
+    if yes_no "Make sure your key login works BEFORE saying yes. Apply?" "${WANT_SSH_KEYS_ONLY:-$([ "$AUTO" = 1 ] && echo n || echo y)}"; then
       printf '%s\n' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' 'PermitRootLogin no' \
         'PubkeyAuthentication yes' "AllowUsers $USER" | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf >/dev/null
       sudo sshd -t && sudo systemctl reload ssh && ok "SSH: keys only"
@@ -148,38 +162,18 @@ if [ "$HARDEN" = y ]; then
 fi
 
 # ---------- 3. vault ----------
-if [ "$VAULT" = y ] && [ ! -e "$VAULT_IMG" ]; then
-  FREE=$(df --output=avail -BG /srv | tail -1 | tr -dc 0-9)
-  step 3 "Encrypted vault" \
-    "All AI data goes into an encrypted file (LUKS2). Without your passphrase it's unreadable," \
-    "even if someone takes the disk. After every reboot you unlock it with: ai-unlock" \
-    "Free space on /srv: ${FREE} GB. Models need ~20-35 GB each; chats are small."
-  SIZE=$(ask "Vault size in GB" 300)
-  [ "$SIZE" -lt "$FREE" ] || die "Not enough free space."
-  sudo fallocate -l "${SIZE}G" "$VAULT_IMG"
-  sudo chmod 600 "$VAULT_IMG"
-  say "Now choose the vault passphrase. Use a long one and store it in your password manager."
-  say "Type YES (capitals) when asked, then the passphrase twice. Paste with Cmd+V / Ctrl+Shift+V, never Ctrl+V."
-  sudo cryptsetup luksFormat --type luks2 "$VAULT_IMG"
-  sudo cryptsetup open "$VAULT_IMG" aivault
-  sudo mkfs.ext4 -q -L aivault /dev/mapper/aivault
-  sudo mkdir -p "$DATA"
-  sudo chattr +i "$DATA"   # while locked, nothing can be written to the bare folder by mistake
-  sudo mount /dev/mapper/aivault "$DATA"
-  ok "vault created and unlocked at $DATA"
-  if swapon --show | grep -q .; then
-    say "Swap is on. Swap is not encrypted, so chat text in memory could end up on disk in clear."
-    if yes_no "Turn swap off? (fine with 32 GB+ RAM)" y; then
-      sudo swapoff -a
-      sudo sed -i.bak '/\sswap\s/ s/^#*/#/' /etc/fstab
-      ok "swap off"
-    fi
-  fi
-elif [ "$VAULT" = y ]; then
+if [ "$VAULT" = y ]; then
   if ! mountpoint -q "$DATA"; then
-    say "Vault exists. Unlock it:"
-    [ -e /dev/mapper/aivault ] || sudo cryptsetup open "$VAULT_IMG" aivault
-    sudo mount /dev/mapper/aivault "$DATA"
+    step 3 "Encrypted vault" \
+      "All AI data goes into an encrypted file (LUKS2). Without your passphrase it's unreadable," \
+      "even if someone takes the disk. After every reboot you unlock it with: ai-unlock"
+    if [ "$TTY" = 1 ]; then
+      [ -e "$VAULT_IMG" ] || VAULT_SIZE=$(ask "Vault size in GB (models need ~20-35 GB each)" "${VAULT_SIZE:-300}")
+      DATA=$DATA VAULT_IMG=$VAULT_IMG VAULT_SIZE=${VAULT_SIZE:-300} ./setup/vault.sh
+    else
+      human "Create or unlock the encrypted vault (you choose the passphrase): cd $REPO_DIR && VAULT_SIZE=${VAULT_SIZE:-300} ./setup/vault.sh — then run the installer again."
+      exit 10
+    fi
   fi
   ok "vault unlocked at $DATA"
 else
@@ -263,23 +257,17 @@ if [ "$NYM" = y ]; then
     -v "$DATA/nymvpn/state:/var/lib/nym-vpnd" -v "$DATA/nymvpn/etc:/etc/nym" "local/nymvpn:$NYM_VERSION"
   for i in $(seq 1 30); do sudo docker exec nymvpn nym-vpnc status >/dev/null 2>&1 && break; sleep 2; done
 
-  if yes_no "Log in to your Nym account now? (n if this machine is already logged in from an earlier run)" y; then
-    say "Paste your Nym recovery phrase below (it won't show)."
-    say "It's stored only inside the vault. Use Cmd+V / Ctrl+Shift+V to paste."
-    read -rsp "  Nym recovery phrase: " PHRASE; echo
-    sudo docker exec nymvpn nym-vpnc account set "$PHRASE" >/dev/null; unset PHRASE
-  fi
-  sudo docker exec nymvpn nym-vpnc tunnel set --two-hop on >/dev/null   # "Fast" mode: 2-hop WireGuard
-  sudo docker exec nymvpn nym-vpnc lan set allow >/dev/null            # let the AI containers reach the proxy
+  sudo docker exec nymvpn nym-vpnc tunnel set --two-hop on >/dev/null 2>&1 || true   # "Fast" mode: 2-hop WireGuard
+  sudo docker exec nymvpn nym-vpnc lan set allow >/dev/null 2>&1 || true            # let the AI containers reach the proxy
   sudo docker exec nymvpn nym-vpnc network-stats set --enabled off >/dev/null 2>&1 || true
   sudo docker exec nymvpn nym-vpnc connect >/dev/null 2>&1 || true
-  for i in $(seq 1 45); do sudo docker exec nymvpn nym-vpnc status 2>/dev/null | grep -q "^State: Connected" && break; sleep 2; done
+  sleep 10
   if sudo docker exec nymvpn nym-vpnc status 2>/dev/null | grep -q "^State: Connected"; then
-    HOME_IP=$(curl -s -m 10 https://api.ipify.org || echo "?")
-    EXIT_IP=$(sudo docker exec nymvpn curl -s -m 20 -x http://127.0.0.1:8118 https://api.ipify.org || echo "?")
-    ok "Nym connected. Your home IP: $HOME_IP — what search engines see: $EXIT_IP"
+    ok "Nym connected (already logged in)"
+  elif [ "$TTY" = 1 ]; then
+    ./setup/nym-login.sh
   else
-    warn "Nym didn't connect yet. Check later with: docker exec nymvpn nym-vpnc status"
+    human "Log in to your Nym account (you type the recovery phrase): cd $REPO_DIR && ./setup/nym-login.sh"
   fi
 
   step 7 "SearXNG (private search engine for the AI)"
@@ -322,15 +310,17 @@ URL="http://127.0.0.1:3000 (on this machine, or through an SSH tunnel)"
 if [ "$TS" = y ]; then
   step 10 "Tailscale (private access from your phone and laptop)" \
     "Your devices join a private encrypted network. The chat is shared ONLY inside it (tailscale serve)," \
-    "never on the public internet. Open the login link it prints, then come back here."
-  command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
-  sudo tailscale up --accept-dns=false --ssh=false
-  sudo ufw allow in on tailscale0 to any port 22 proto tcp comment 'SSH via Tailscale' >/dev/null
-  sudo ufw allow in on tailscale0 to any port 443 proto tcp comment 'Open WebUI via Tailscale' >/dev/null
-  say "If asked, enable HTTPS certificates for your tailnet at the link shown."
-  sudo tailscale serve --bg --https=443 http://127.0.0.1:3000
-  DNS=$(tailscale status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
-  URL="https://$DNS"
+    "never on the public internet."
+  if [ "$TTY" = 1 ]; then
+    ./setup/tailscale.sh
+  else
+    command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
+    human "Connect Tailscale (you open a login link): cd $REPO_DIR && ./setup/tailscale.sh"
+  fi
+  if tailscale status --json 2>/dev/null | grep -q '"BackendState": *"Running"'; then
+    DNS=$(tailscale status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
+    URL="https://$DNS"
+  fi
 fi
 
 # ---------- done ----------
@@ -344,3 +334,7 @@ say "1. Create your account there. The first account becomes the admin; nobody e
 say "3. Log out and back in (or reboot) so you can run docker without sudo."
 say "4. Everyday commands: ai-status · ai-lock (stop + lock) · ai-unlock (after a reboot)"
 say "Read docs/SECURITY.md and docs/REMOTE-ACCESS.md next."
+if [ ${#HUMAN[@]} -gt 0 ]; then
+  bold "== Still to do by you"
+  for h in "${HUMAN[@]}"; do printf '\033[36m  HUMAN STEP: %s\033[0m\n' "$h"; done
+fi
