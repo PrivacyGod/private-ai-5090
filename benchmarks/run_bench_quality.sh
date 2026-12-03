@@ -20,12 +20,11 @@ mkdir -p "$OUT"
 echo "This stops your AI for 3-5 hours and temporarily downloads ~73 GB."
 read -rp "Continue? (y/n) [y]: " a; [[ "${a:-y}" =~ ^[Yy] ]] || exit 0
 
-KEEP=$(docker exec ollama ollama list 2>/dev/null | awk 'NR>1{print $1}' || true)
 restore(){
   echo "== cleaning up and restoring the AI"
   docker rm -f ollama-bench kld-ollama >/dev/null 2>&1 || true
   docker run --rm -v "$DATA/ollama:/root/.ollama" --entrypoint sh ollama/ollama:latest -c \
-    "ollama serve >/dev/null 2>&1 & sleep 3; for m in $STD $BF16; do echo \"$KEEP\" | grep -qx \"\$m\" || ollama rm \$m; done" || true
+    "ollama serve >/dev/null 2>&1 & sleep 3; ollama rm $STD $BF16" >/dev/null 2>&1 || true   # temporary downloads
   rm -rf "$DATA/bench-kld" 2>/dev/null || sudo rm -rf "$DATA/bench-kld"
   sudo rm -f /run/ai-locked
   docker start ollama >/dev/null
