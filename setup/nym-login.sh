@@ -2,10 +2,10 @@
 # HUMAN STEP: log the nymvpn container into your Nym account and connect.
 # Your recovery phrase is typed here, hidden, and stored only inside the encrypted vault.
 set -euo pipefail
-docker inspect nymvpn >/dev/null 2>&1 || { echo "✗ The nymvpn container doesn't exist yet. Run ./install.sh first."; exit 1; }
 D="sudo docker"; docker ps >/dev/null 2>&1 && D=docker
+$D inspect nymvpn >/dev/null 2>&1 || { echo "✗ The nymvpn container doesn't exist yet. Run ./install.sh first."; exit 1; }
 echo "Paste your Nym recovery phrase (it won't show), then press Enter."
-echo "(Mac terminal: paste with Cmd+V, never Ctrl+V.)"
+echo "(To paste in a terminal: Ctrl+Shift+V on Ubuntu, Cmd+V on a Mac. Never plain Ctrl+V.)"
 read -rsp "Nym recovery phrase: " PHRASE; echo
 $D exec nymvpn nym-vpnc account set "$PHRASE" >/dev/null; unset PHRASE
 $D exec nymvpn nym-vpnc tunnel set --two-hop on >/dev/null

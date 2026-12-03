@@ -3,6 +3,8 @@
 # firewall first, then the VPN, and only then the services that use the internet.
 set -e
 . /etc/private-ai.conf
+# Before you log out and back in after installing, this user has no Docker access yet: fall back to sudo.
+command docker ps >/dev/null 2>&1 || docker(){ sudo docker "$@"; }
 sudo rm -f /run/ai-locked
 
 if [ "$VAULT" = yes ]; then

@@ -2,6 +2,8 @@
 # Load the chat model into GPU memory and keep it there (no 20-second wait on your first question).
 # Also warms up Whisper so the first voice message is fast.
 . /etc/private-ai.conf
+# Before you log out and back in after installing, this user has no Docker access yet: fall back to sudo.
+command docker ps >/dev/null 2>&1 || docker(){ sudo docker "$@"; }
 
 curl -s -m 600 http://127.0.0.1:11434/api/generate \
   -d "{\"model\":\"$MODEL\",\"keep_alive\":-1}" >/dev/null && echo "loaded $MODEL"

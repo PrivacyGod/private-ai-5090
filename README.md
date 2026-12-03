@@ -17,7 +17,7 @@ No cloud, no telemetry, no API keys, no subscription.
 ### 🤖 Don't code? Let your AI install it
 Open an AI assistant that can run commands on the machine (for example [Claude Code](https://claude.com/claude-code)) and say:
 
-> **"Read https://github.com/PrivacyGod/private-ai-5090/blob/main/SETUP.md and install it for me."**
+> **"Read https://raw.githubusercontent.com/PrivacyGod/private-ai-5090/main/SETUP.md and install it for me."**
 
 It asks you 4 questions and does the rest. Your passwords never go through the AI: whenever one is needed, it gives you a single command to run yourself.
 

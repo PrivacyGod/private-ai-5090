@@ -1,6 +1,8 @@
 #!/bin/bash
 # One-screen health check: vault, containers, VPN, loaded model, GPU memory.
 . /etc/private-ai.conf
+# Before you log out and back in after installing, this user has no Docker access yet: fall back to sudo.
+command docker ps >/dev/null 2>&1 || docker(){ sudo docker "$@"; }
 echo "== vault"
 if [ "$VAULT" = yes ]; then
   mountpoint -q "$DATA" && echo "unlocked ($DATA)" || echo "LOCKED - run: ai-unlock"

@@ -65,6 +65,7 @@ if ! command -v nvidia-smi >/dev/null || ! nvidia-smi >/dev/null 2>&1; then
     sudo ubuntu-drivers install
     ok "Driver installed."
     human "Reboot the machine (sudo reboot), then run the installer again."
+    exit 20
   fi
   exit 1
 fi
@@ -168,10 +169,10 @@ if [ "$VAULT" = y ]; then
       "All AI data goes into an encrypted file (LUKS2). Without your passphrase it's unreadable," \
       "even if someone takes the disk. After every reboot you unlock it with: ai-unlock"
     if [ "$TTY" = 1 ]; then
-      [ -e "$VAULT_IMG" ] || VAULT_SIZE=$(ask "Vault size in GB (models need ~20-35 GB each)" "${VAULT_SIZE:-300}")
-      DATA=$DATA VAULT_IMG=$VAULT_IMG VAULT_SIZE=${VAULT_SIZE:-300} ./setup/vault.sh
+      if [ ! -e "$VAULT_IMG" ] && [ "$AUTO" != 1 ]; then VAULT_SIZE=$(ask "Vault size in GB (models need ~20-55 GB each)" "${VAULT_SIZE:-300}"); fi
+      DATA=$DATA VAULT_IMG=$VAULT_IMG ${VAULT_SIZE:+VAULT_SIZE=$VAULT_SIZE} ./setup/vault.sh
     else
-      human "Create or unlock the encrypted vault (you choose the passphrase): cd $REPO_DIR && VAULT_SIZE=${VAULT_SIZE:-300} ./setup/vault.sh — then run the installer again."
+      human "Create or unlock the encrypted vault (you choose the passphrase): cd $REPO_DIR && ${VAULT_SIZE:+VAULT_SIZE=$VAULT_SIZE }./setup/vault.sh — then run the installer again."
       exit 10
     fi
   fi

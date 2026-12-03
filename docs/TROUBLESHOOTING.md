@@ -2,6 +2,24 @@
 
 Start with `ai-status`, and `journalctl -t ai-watchdog` for what the watchdog did.
 
+## During installation
+
+| Message | What it means | Fix |
+|---|---|---|
+| `Could not get lock /var/lib/dpkg/lock` | Ubuntu is installing updates in the background (common right after a fresh install) | Wait 5 minutes, run the installer again |
+| `Permission denied` running `./install.sh` | The file lost its "executable" mark (e.g. downloaded as a zip) | Run `bash install.sh` instead |
+| `permission denied ... docker.sock` | This user got Docker access during the install; it only applies after logging in again | Log out and back in (the `ai-*` commands also fall back to sudo meanwhile) |
+| `sudo needs your password, which an AI can't type` | An AI tried to run the installer | Run the command the AI gives you in your own terminal |
+| Blue screen **"Perform MOK management"** after reboot | Secure Boot is on, and the new NVIDIA driver must be approved once | Choose *Enroll MOK* → *Continue* → *Yes*, type the one-time password you chose during the driver install, then *Reboot* |
+| `No working NVIDIA driver found` after the reboot | The MOK step was skipped, or the driver didn't build | Run `sudo ubuntu-drivers install` again and reboot, or turn Secure Boot off in the BIOS |
+| `Not enough free space` (vault) | The disk is too small for the vault | Free up space, or set a smaller size: `VAULT_SIZE=150 ./setup/vault.sh` (minimum 100) |
+| `checksum mismatch` (Nym) | The downloaded Nym package doesn't match Nym's published checksum | Don't bypass this. Retry later; if it persists, report it. |
+| `The nymvpn container doesn't exist yet` | `nym-login.sh` was run before the installer reached the Nym step | Finish `install.sh` first, then run `./setup/nym-login.sh` |
+| Tailscale prints a link about **HTTPS certificates** | HTTPS isn't enabled yet for your tailnet | Open the link, enable HTTPS, then run `./setup/tailscale.sh` again |
+| `ai-lock` says the vault is **still OPEN** | Something is still using `/srv/ai` (e.g. a terminal inside that folder) | `sudo fuser -vm /srv/ai` shows what; close it and run `ai-lock` again |
+
+## While running
+
 ### GPU containers fail: `nvml error: driver/library version mismatch`
 An automatic update installed new NVIDIA driver files while the old driver was still loaded. Every GPU container that restarts after that fails, and the watchdog can't fix it. The installer now excludes the driver from automatic updates, but if it happens:
 ```bash
