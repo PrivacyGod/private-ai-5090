@@ -33,14 +33,11 @@ Leak test: `docker exec nymvpn nym-vpnc disconnect`, then ask the AI to search. 
 
 **The fix:** run a second Tailscale *inside* the Nym tunnel. Tailscale has a "userspace" mode: a normal program instead of a system VPN. Its traffic leaves through Nym like any other app's, so the kill switch has nothing to block.
 
-```bash
-# on your Mac, with NymVPN on
-curl -fsSLO https://raw.githubusercontent.com/PrivacyGod/private-ai-5090/main/client/mac-nym-tailscale.sh
-less mac-nym-tailscale.sh          # read it first
-bash mac-nym-tailscale.sh
-```
+**How to set it up:** there's a recipe written for an AI assistant. With NymVPN on, open your assistant on the Mac and say:
 
-What it does (needs [Homebrew](https://brew.sh); asks for your Mac password once, for `/etc/hosts`):
+> "Read https://raw.githubusercontent.com/PrivacyGod/private-ai-5090/main/client/MAC-NYM-TAILSCALE.md and set it up for me."
+
+You can also follow [the recipe](../client/MAC-NYM-TAILSCALE.md) by hand. What it does (needs [Homebrew](https://brew.sh); asks for your Mac password once, for `/etc/hosts`):
 1. Installs the Tailscale command-line tools and starts `tailscaled --tun=userspace-networking` at every login.
 2. Shows a login link. Your Mac appears as a second device, named `<your-mac>-nym`.
 3. **SSH:** creates a helper for `~/.ssh/config`: `ProxyCommand ~/.tailscale-nym/ssh-proxy %h %p`. It falls back to a direct connection when the userspace Tailscale isn't running.
@@ -50,7 +47,7 @@ What it does (needs [Homebrew](https://brew.sh); asks for your Mac password once
 
 **Check it:** with Nym on, `curl -s https://api.ipify.org` shows a Nym IP while `ssh ai-box` and the chat page both work.
 
-**Remove it:** `bash mac-nym-tailscale.sh uninstall`.
+**Remove it:** see "To undo" at the end of the recipe.
 
 Notes:
 - The Tailscale app is untouched and still works when Nym is off.

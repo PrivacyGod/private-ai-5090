@@ -9,7 +9,7 @@ The installer runs `tailscale up --accept-dns=false --ssh=false`, then shares th
 - **Is it safe on hotel Wi‑Fi?** Yes. Traffic is WireGuard-encrypted end to end, plus HTTPS. The Wi‑Fi sees that you use Tailscale, not what you say.
 
 ## Using a VPN on your laptop too?
-VPN apps with a kill switch (NymVPN, Mullvad…) usually block the Tailscale app. On a Mac, `client/mac-nym-tailscale.sh` runs a second Tailscale inside the VPN tunnel so both work together: see [NYM.md](NYM.md#nymvpn-on-your-mac--tailscale-at-the-same-time).
+VPN apps with a kill switch (NymVPN, Mullvad…) usually block the Tailscale app. On a Mac, the recipe in `client/MAC-NYM-TAILSCALE.md` runs a second Tailscale inside the VPN tunnel so both work together: see [NYM.md](NYM.md#nymvpn-on-your-mac--tailscale-at-the-same-time).
 
 ## Phone (iPhone / Android)
 1. Install Tailscale and log in with the same account.

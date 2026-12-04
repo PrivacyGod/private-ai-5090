@@ -1,0 +1,6 @@
+#!/bin/bash
+# ProxyCommand: reach the AI machine through the userspace Tailscale (works inside NymVPN).
+# Falls back to a direct connection if that Tailscale isn't running.
+T=$(command -v tailscale || echo /opt/homebrew/bin/tailscale); S=$HOME/.tailscale-nym/tailscaled.sock
+if [ -S "$S" ] && "$T" --socket="$S" status >/dev/null 2>&1; then exec "$T" --socket="$S" nc "$1" "$2"; fi
+exec nc "$1" "$2"
