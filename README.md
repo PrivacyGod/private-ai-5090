@@ -30,10 +30,10 @@ It asks you 4 questions and does the rest. Your passwords never go through the A
 | Model | Qwen3.8 27B abliterated **Q4_K_M** (17.7 GB) | Qwen3.8 27B abliterated **Q8_0** (30 GB) |
 | Quality | Small loss vs the original, rarely noticeable in chat | Practically identical to the original |
 | Context | 128K | 262K (the model's maximum) |
-| Speed* | ~140 tokens/s | ~90 tokens/s |
+| Speed* | ~128 tokens/s | ~89 tokens/s |
 | VRAM used | ~26 GB at 128K | ~49 GB at 262K (split across both cards) |
 
-\*Early measurements on 2× 5090. Full benchmarks for both setups: [benchmarks/](benchmarks/).
+\*Measured. Full results for both setups: [benchmarks/RESULTS.md](benchmarks/RESULTS.md).
 
 **Why not Q8 on one 5090?** The Q8 weights alone take ~30 GB of the card's 32 GB. There's no room left for context, so Ollama pushes part of the model into system RAM, which makes it several times slower. A Q4 that runs fully on the GPU is a better experience. More in [docs/MODELS.md](docs/MODELS.md).
 

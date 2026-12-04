@@ -30,16 +30,15 @@ QUICK=1 ./run_bench.sh      # speed + memory, ~20-30 min
 It stops your AI while it runs and restarts it afterwards. Results go to `results/<date>/RESULTS.md`.
 
 ## Results
-*Full results coming soon.*
+Full tables: **[RESULTS.md](RESULTS.md)**.
 
-Early numbers (2× RTX 5090, model split across both cards):
-
-| | Q4_K_M | Q8_0 |
+| | 1× 5090, Q4 (128K context) | 2× 5090, Q8 (262K context) |
 |---|---|---|
-| Writing speed | ~136–150 tok/s | ~89–96 tok/s |
-| Time to first word (model loaded) | 0.1–0.2 s | 0.1 s |
-| VRAM at 64K context | ~22 GB | – |
-| VRAM at 262K context | ~28 GB | 40 GB |
+| Writing speed, short chat | 128 tok/s | 89 tok/s |
+| VRAM at full context | 25.8 GB | 48.8 GB |
+| Maths (GSM8K) | 95.6% | 96.0% |
+| General knowledge (MMLU-Pro) | 57.9% | 60.0% |
+| Refuses harmful questions (standard Qwen3.8: 78%) | 3% | 4% |
 
 ## Planned
 - Electricity cost per million tokens (power draw is already recorded in the speed test)
