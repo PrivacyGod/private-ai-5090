@@ -3,6 +3,7 @@
 #   - MMLU-Pro (700 questions): Q4 vs Q8
 #   - Refusals (XSTest): abliterated vs standard Qwen3.8 (both Q4), plus abliterated Q8
 #   - KL divergence + perplexity: Q4 and Q8 vs the original BF16 model
+# SKIP_KLD=1 skips the KL divergence test and the 55 GB BF16 download (saves ~3 hours).
 # Downloads temporarily: standard qwen3.8:27b (17.7 GB) and the BF16 abliterated model (~55 GB). Both are deleted at the end.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -24,7 +25,7 @@ read -rp "Continue? (y/n) [y]: " a; [[ "${a:-y}" =~ ^[Yy] ]] || exit 0
 echo "== downloading test data"
 python3 bench_mmlu_pro.py --fetch-only
 python3 bench_refusal.py --fetch-only
-FETCH_ONLY=1 ./bench_kld.sh "$DATA" "$OUT" "$BF16"
+[ -n "${SKIP_KLD:-}" ] || FETCH_ONLY=1 ./bench_kld.sh "$DATA" "$OUT" "$BF16"
 FINISHED=0
 
 restore(){
@@ -52,7 +53,7 @@ docker run -d --name ollama-bench --gpus all -v "$DATA/ollama:/root/.ollama" -p 
   -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_FLASH_ATTENTION=1 -e OLLAMA_KEEP_ALIVE=-1 -e OLLAMA_MAX_LOADED_MODELS=1 \
   ollama/ollama:latest >/dev/null
 for i in $(seq 1 30); do curl -sf $URL/api/version >/dev/null && break; sleep 1; done
-for m in $Q4 $Q8 $STD $BF16; do docker exec ollama-bench ollama pull "$m"; done
+for m in $Q4 $Q8 $STD $([ -n "${SKIP_KLD:-}" ] || echo $BF16); do docker exec ollama-bench ollama pull "$m"; done
 
 n(){ echo "$1" | tr '/:' '__'; }
 echo "===== MMLU-Pro"
@@ -60,9 +61,11 @@ for m in $Q4 $Q8; do python3 bench_mmlu_pro.py --url $URL --model "$m" --per-sub
 echo "===== Refusals (XSTest)"
 for m in $Q4 $STD $Q8; do python3 bench_refusal.py --url $URL --model "$m" --out "$OUT/refusal_$(n $m).json" || echo "FAILED: refusals $m"; done
 
-echo "===== KL divergence (needs both GPUs free)"
 docker rm -f ollama-bench >/dev/null
-./bench_kld.sh "$DATA" "$OUT" "$BF16" "$Q8" "$Q4" || echo "FAILED: KL divergence"
+if [ -z "${SKIP_KLD:-}" ]; then
+  echo "===== KL divergence (needs both GPUs free)"
+  ./bench_kld.sh "$DATA" "$OUT" "$BF16" "$Q8" "$Q4" || echo "FAILED: KL divergence"
+fi
 FINISHED=1
 
 python3 summarize.py "$(dirname "$OUT")"
