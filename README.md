@@ -110,7 +110,7 @@ After a reboot or power cut, the vault stays locked on purpose. From anywhere: `
 
 - [docs/MODELS.md](docs/MODELS.md): the model, Q4 vs Q8, what quantization means, context and VRAM
 - [docs/SECURITY.md](docs/SECURITY.md): what is protected, how, and the known limits
-- [docs/NYM.md](docs/NYM.md): how the private web search works and how it was tested
+- [docs/NYM.md](docs/NYM.md): how the private web search works and how it was tested, and how to use NymVPN and Tailscale together on your Mac
 - [docs/REMOTE-ACCESS.md](docs/REMOTE-ACCESS.md): Tailscale, phone, SSH keys in a password manager
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): problems we hit and how to fix them
 - [benchmarks/](benchmarks/): speed, memory and quality, 1× vs 2× 5090, Q4 vs Q8

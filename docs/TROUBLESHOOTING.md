@@ -35,7 +35,7 @@ Or simply reboot, then `ai-unlock`.
 
 ### The page doesn't load on my laptop
 - Is Tailscale connected? Is the machine online in the Tailscale app?
-- **Another VPN on the laptop** (NymVPN, Mullvad…) usually blocks Tailscale. Turn it off. See [NYM.md](NYM.md#nymvpn-on-your-laptop--tailscale).
+- **Another VPN on the laptop** (NymVPN, Mullvad…) usually blocks Tailscale. On a Mac, run `client/mac-nym-tailscale.sh` to use both together: see [NYM.md](NYM.md#nymvpn-on-your-mac--tailscale-at-the-same-time). Otherwise turn the VPN off while using the AI.
 - "DNS address could not be found": the other VPN replaced your DNS. Workaround: add `100.x.y.z your-machine.your-tailnet.ts.net` to `/etc/hosts`.
 
 ### "Model does not support chat"

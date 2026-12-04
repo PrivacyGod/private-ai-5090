@@ -28,5 +28,31 @@ Leak test: `docker exec nymvpn nym-vpnc disconnect`, then ask the AI to search. 
 - **Search engines:** DuckDuckGo and Qwant are disabled because they block most VPN exit IPs. Bing, Google, Wikipedia, Startpage and Mojeek work.
 - **Updating Nym:** set `NYM_VERSION=<new version>` and re-run the installer (it rebuilds the image), or rebuild by hand from `nym/`.
 
-## NymVPN on your laptop + Tailscale
-On macOS, the NymVPN app's kill switch blocks Tailscale traffic, so the AI page won't load while Nym is on. App-based split tunnelling (excluding Safari/Tailscale) didn't fix it in our tests. You don't need Nym on the laptop for the AI: Tailscale already encrypts laptop ↔ AI, and the AI's searches go through Nym on the server anyway. Turn the laptop VPN off while using the AI, or use your phone.
+## NymVPN on your Mac + Tailscale, at the same time
+**The problem:** on macOS, the NymVPN app's kill switch blocks the Tailscale app. With Nym on, the chat page doesn't load and SSH hangs. Excluding Safari or Tailscale with split tunnelling doesn't fix it.
+
+**The fix:** run a second Tailscale *inside* the Nym tunnel. Tailscale has a "userspace" mode: a normal program instead of a system VPN. Its traffic leaves through Nym like any other app's, so the kill switch has nothing to block.
+
+```bash
+# on your Mac, with NymVPN on
+curl -fsSLO https://raw.githubusercontent.com/PrivacyGod/private-ai-5090/main/client/mac-nym-tailscale.sh
+less mac-nym-tailscale.sh          # read it first
+bash mac-nym-tailscale.sh
+```
+
+What it does (needs [Homebrew](https://brew.sh); asks for your Mac password once, for `/etc/hosts`):
+1. Installs the Tailscale command-line tools and starts `tailscaled --tun=userspace-networking` at every login.
+2. Shows a login link. Your Mac appears as a second device, named `<your-mac>-nym`.
+3. **SSH:** creates a helper for `~/.ssh/config`: `ProxyCommand ~/.tailscale-nym/ssh-proxy %h %p`. It falls back to a direct connection when the userspace Tailscale isn't running.
+4. **Browser:** starts a small relay on this Mac (port 443, accepts connections from the Mac itself only) and points your AI's `…ts.net` name at it in `/etc/hosts`. The address and the HTTPS certificate stay the same.
+
+**What you get:** Nym stays on for everything. The local network sees only Nym traffic; your AI sees a normal Tailscale connection, still encrypted end to end. Expect about half a second of extra delay.
+
+**Check it:** with Nym on, `curl -s https://api.ipify.org` shows a Nym IP while `ssh ai-box` and the chat page both work.
+
+**Remove it:** `bash mac-nym-tailscale.sh uninstall`.
+
+Notes:
+- The Tailscale app is untouched and still works when Nym is off.
+- Turn off key expiry for the `-nym` device in the Tailscale admin page.
+- Phones allow one VPN at a time, so this is for computers only. Tested on macOS; the same idea (userspace `tailscaled` plus a SOCKS proxy) works on Linux.
