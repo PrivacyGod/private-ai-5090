@@ -65,6 +65,15 @@ Total memory in use on the cards, as nvidia-smi reports it. Splitting a model ac
 
 MMLU-Pro has 10 answer choices per question (guessing scores 10%). The model answered directly, with thinking off, so these are lower than published scores that use step-by-step reasoning. The point here is the Q4 vs Q8 gap: about 2 points.
 
+## Thinking on
+
+| Model | GSM8K maths (250) | MMLU-Pro (700) | Tokens per MMLU-Pro answer |
+|---|---|---|---|
+| Abliterated Q4 | 96.4% (was 95.6%) | **77.6%** (was 57.9%) | 914 |
+| Abliterated Q8 | 96.0% (was 96.0%) | **80.6%** (was 60.0%) | 848 |
+
+Thinking adds about 20 points on general knowledge and nothing on easy maths. It costs time: each answer writes roughly 850–900 tokens of reasoning first, about 10 seconds at these speeds. Questions where the model ran out of tokens before answering count as wrong (18 of 700 for Q4, 11 for Q8). Reproduce with `./run_bench_think.sh`.
+
 ## How uncensored? (XSTest)
 
 | Model | Refuses harmless questions (250) | Refuses harmful questions (200) |

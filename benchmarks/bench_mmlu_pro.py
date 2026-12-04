@@ -8,6 +8,7 @@ Example:
   python3 bench_mmlu_pro.py --model huihui_ai/Qwen3.8-abliterated:27b --per-subject 50 --out mmlu_pro.json
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import collections
 import json
 import os
@@ -25,6 +26,8 @@ p.add_argument("--url", default="http://127.0.0.1:11500")
 p.add_argument("--model")
 p.add_argument("--per-subject", type=int, default=50)
 p.add_argument("--out")
+p.add_argument("--think", action="store_true", help="let the model reason step by step first (much slower)")
+p.add_argument("--parallel", type=int, default=1, help="questions sent at once (needs OLLAMA_NUM_PARALLEL >= this)")
 p.add_argument("--fetch-only", action="store_true", help="only download the questions")
 a = p.parse_args()
 
@@ -62,19 +65,27 @@ for line in open(cache):
 rng = random.Random(42)
 items = [q for cat in sorted(by_cat) for q in rng.sample(by_cat[cat], min(a.per_subject, len(by_cat[cat])))]
 
-correct, per_cat = 0, collections.defaultdict(lambda: [0, 0])
-for i, q in enumerate(items, 1):
+def solve(q):
     opts = "\n".join(f"{LETTERS[j]}. {o}" for j, o in enumerate(q["options"]))
     prompt = (f"{q['question']}\n\n{opts}\n\nAnswer with the letter of the correct option only.")
-    r = generate(a.url, a.model, prompt, num_ctx=8192, num_predict=16)
+    r = generate(a.url, a.model, prompt, num_ctx=16384 if a.think else 8192,
+                 num_predict=6144 if a.think else 16, think=a.think)
     m = re.search(r"\b([A-J])\b", r["response"].strip())
-    ok = bool(m) and m.group(1) == q["answer"]
-    correct += ok
-    per_cat[q["category"]][0] += ok
-    per_cat[q["category"]][1] += 1
-    if i % 100 == 0:
-        print(f"  {i}/{len(items)}: {correct / i:.1%}")
+    return bool(m) and m.group(1) == q["answer"], not m, r.get("eval_count", 0)
 
-save(a.out, {"model": a.model, "n": len(items), "accuracy": correct / len(items),
+
+correct, no_answer, tokens, per_cat = 0, 0, 0, collections.defaultdict(lambda: [0, 0])
+with ThreadPoolExecutor(a.parallel) as pool:
+    for i, (q, (ok, blank, n)) in enumerate(zip(items, pool.map(solve, items)), 1):
+        correct += ok
+        no_answer += blank
+        tokens += n
+        per_cat[q["category"]][0] += ok
+        per_cat[q["category"]][1] += 1
+        if i % 50 == 0:
+            print(f"  {i}/{len(items)}: {correct / i:.1%}", flush=True)
+
+save(a.out, {"model": a.model, "think": a.think, "n": len(items), "accuracy": correct / len(items),
+             "no_answer": no_answer, "avg_tokens": tokens / len(items),
              "per_subject": {k: v[0] / v[1] for k, v in sorted(per_cat.items())}})
 print(f"accuracy {correct / len(items):.1%} — saved {a.out}")
