@@ -5,6 +5,7 @@
 #
 #   ./run_bench.sh            all configurations your hardware supports
 #   QUICK=1 ./run_bench.sh    speed + memory only (about 20-30 min)
+#   ONLY=1x5090-Q4 ./run_bench.sh   just one configuration
 #
 # Results: benchmarks/results/<date>/<config>/*.json and RESULTS.md
 set -euo pipefail
@@ -20,7 +21,8 @@ URL=http://127.0.0.1:11500
 mkdir -p "$OUT"
 
 # name | gpus | model | context | speed fills | run quality tests?
-CONFIGS=("1x5090-Q4|0|$Q4|262144|1000,8000,32000,128000,250000|yes")
+# One 5090 + Q4 runs at 131072: at 262144 about a third of the model spills to the CPU and it gets ~5x slower.
+CONFIGS=("1x5090-Q4|0|$Q4|131072|1000,8000,32000,120000|yes")
 if [ "$GPUS" -ge 2 ]; then
   CONFIGS+=("2x5090-Q4|all|$Q4|262144|1000,8000,32000,128000,250000|no"
             "2x5090-Q8|all|$Q8|262144|1000,8000,32000,128000,250000|yes"
@@ -58,6 +60,7 @@ for m in $Q4 $([ "$GPUS" -ge 2 ] && echo $Q8); do docker exec ollama-bench ollam
 
 for c in "${CONFIGS[@]}"; do
   IFS='|' read -r name gpus model ctx fills quality <<<"$c"
+  [ -n "${ONLY:-}" ] && [ "$name" != "$ONLY" ] && continue
   echo; echo "===== $name ($model, GPUs: $gpus, context $ctx)"
   mkdir -p "$OUT/$name"
   bench_ctr "$gpus" "$ctx"

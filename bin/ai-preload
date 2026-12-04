@@ -9,8 +9,9 @@ curl -s -m 600 http://127.0.0.1:11434/api/generate \
   -d "{\"model\":\"$MODEL\",\"keep_alive\":-1}" >/dev/null && echo "loaded $MODEL"
 
 if [ "$VOICE" = yes ]; then
-  python3 -c 'import wave; w=wave.open("/tmp/silence.wav","wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\x00\x00"*16000); w.close()'
-  docker cp /tmp/silence.wav speaches:/tmp/silence.wav >/dev/null 2>&1
+  WAV=$(mktemp --suffix=.wav)   # own temp file: a /tmp file left by root (the boot-time run) can't be overwritten
+  python3 -c 'import sys, wave; w=wave.open(sys.argv[1],"wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\x00\x00"*16000); w.close()' "$WAV"
+  docker cp "$WAV" speaches:/tmp/silence.wav >/dev/null 2>&1; rm -f "$WAV"
   for i in 1 2 3; do
     docker exec speaches curl -s -m 300 -o /dev/null -F file=@/tmp/silence.wav -F model="$WHISPER_MODEL" \
       http://localhost:8000/v1/audio/transcriptions && { echo "loaded whisper (voice input)"; break; }

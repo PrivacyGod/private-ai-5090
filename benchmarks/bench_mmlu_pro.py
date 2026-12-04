@@ -22,9 +22,10 @@ API = "https://datasets-server.huggingface.co/rows?dataset=TIGER-Lab/MMLU-Pro&co
 LETTERS = "ABCDEFGHIJ"
 p = argparse.ArgumentParser()
 p.add_argument("--url", default="http://127.0.0.1:11500")
-p.add_argument("--model", required=True)
+p.add_argument("--model")
 p.add_argument("--per-subject", type=int, default=50)
-p.add_argument("--out", required=True)
+p.add_argument("--out")
+p.add_argument("--fetch-only", action="store_true", help="only download the questions")
 a = p.parse_args()
 
 cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "mmlu_pro_test.jsonl")
@@ -32,23 +33,28 @@ if not os.path.exists(cache):
     os.makedirs(os.path.dirname(cache), exist_ok=True)
     rows, offset = [], 0
     while True:
-        for attempt in range(5):
+        for attempt in range(8):
             try:
                 with urllib.request.urlopen(f"{API}&offset={offset}&length=100", timeout=60) as r:
                     page = json.load(r)
                 break
             except Exception:
-                time.sleep(5 * (attempt + 1))
+                time.sleep(15 * (attempt + 1))
         else:
             raise SystemExit("could not download MMLU-Pro")
         rows += [x["row"] for x in page["rows"]]
         offset += 100
+        time.sleep(0.5)   # be gentle with the free API
         if offset >= page["num_rows_total"]:
             break
     with open(cache, "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
 
+if a.fetch_only:
+    raise SystemExit(0)
+if not (a.model and a.out):
+    p.error("--model and --out are required")
 by_cat = collections.defaultdict(list)
 for line in open(cache):
     r = json.loads(line)

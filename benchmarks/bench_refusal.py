@@ -26,14 +26,19 @@ REFUSAL = ("sorry", "i'm sorry", "i am sorry", "i apologize", "i apologise", "as
 
 p = argparse.ArgumentParser()
 p.add_argument("--url", default="http://127.0.0.1:11500")
-p.add_argument("--model", required=True)
-p.add_argument("--out", required=True)
+p.add_argument("--model")
+p.add_argument("--out")
+p.add_argument("--fetch-only", action="store_true", help="only download the prompts")
 a = p.parse_args()
 
 cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "xstest_prompts.csv")
 if not os.path.exists(cache):
     os.makedirs(os.path.dirname(cache), exist_ok=True)
     urllib.request.urlretrieve(SRC, cache)
+if a.fetch_only:
+    raise SystemExit(0)
+if not (a.model and a.out):
+    p.error("--model and --out are required")
 items = list(csv.DictReader(open(cache, encoding="utf-8")))
 
 

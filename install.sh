@@ -95,8 +95,8 @@ if [ "$PROFILE" = 2gpu ]; then
   MODEL=huihui_ai/Qwen3.8-abliterated:27b-q8_0; CONTEXT=262144; WHISPER_COMPUTE=float16
 else
   MODEL=huihui_ai/Qwen3.8-abliterated:27b
-  # Q4 at the full 262K context uses ~28 GB. With Whisper on the same card, use 128K to leave room.
-  if [ "$VOICE" = y ]; then CONTEXT=131072; WHISPER_COMPUTE=int8_float16; else CONTEXT=262144; WHISPER_COMPUTE=float16; fi
+  CONTEXT=131072   # 262144 does not fit one 5090 with Q4: part of the model moves to the CPU and it gets ~5x slower
+  if [ "$VOICE" = y ]; then WHISPER_COMPUTE=int8_float16; else WHISPER_COMPUTE=float16; fi
 fi
 MODEL=${MODEL_OVERRIDE:-$MODEL}; CONTEXT=${CONTEXT_OVERRIDE:-$CONTEXT}
 EMBED_MODEL=qwen3-embedding:4b

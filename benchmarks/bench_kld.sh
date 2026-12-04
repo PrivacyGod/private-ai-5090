@@ -21,6 +21,8 @@ if [ ! -f data/wiki.test.raw ]; then
   curl -fsSL -o data/wikitext-2-raw-v1.zip https://huggingface.co/datasets/ggml-org/ci/resolve/main/wikitext-2-raw-v1.zip
   python3 -c "import zipfile; open('data/wiki.test.raw','wb').write(zipfile.ZipFile('data/wikitext-2-raw-v1.zip').read('wikitext-2-raw/wiki.test.raw'))"
 fi
+docker pull -q "$IMG" >/dev/null
+[ "${FETCH_ONLY:-}" ] && exit 0
 cp data/wiki.test.raw "$WORK/"
 
 ppl(){ # ppl <gguf> <extra args...>: all layers on the GPUs; if that doesn't fit, let llama.cpp decide
@@ -32,7 +34,6 @@ ppl(){ # ppl <gguf> <extra args...>: all layers on the GPUs; if that doesn't fit
   if ! grep -q "Final estimate\|Mean PPL" <<<"$log"; then log=$("${run[@]}" "$@" 2>&1) || true; fi
   echo "$log"; }
 
-docker pull -q "$IMG" >/dev/null
 # Start a throwaway Ollama briefly to look up where each model's GGUF file is.
 docker rm -f kld-ollama >/dev/null 2>&1 || true
 docker run -d --name kld-ollama -v "$DATA/ollama:/root/.ollama" ollama/ollama:latest >/dev/null; sleep 3

@@ -20,11 +20,21 @@ mkdir -p "$OUT"
 echo "This stops your AI for 3-5 hours and temporarily downloads ~73 GB."
 read -rp "Continue? (y/n) [y]: " a; [[ "${a:-y}" =~ ^[Yy] ]] || exit 0
 
+# Download test data and tools first, while your AI is still running.
+echo "== downloading test data"
+python3 bench_mmlu_pro.py --fetch-only
+python3 bench_refusal.py --fetch-only
+FETCH_ONLY=1 ./bench_kld.sh "$DATA" "$OUT" "$BF16"
+FINISHED=0
+
 restore(){
   echo "== cleaning up and restoring the AI"
   docker rm -f ollama-bench kld-ollama >/dev/null 2>&1 || true
+  # The temporary models are deleted only after a complete run, so a re-run doesn't download 73 GB again.
+  if [ "$FINISHED" = 1 ] || [ -n "${CLEAN:-}" ]; then
   docker run --rm -v "$DATA/ollama:/root/.ollama" --entrypoint sh ollama/ollama:latest -c \
-    "ollama serve >/dev/null 2>&1 & sleep 3; ollama rm $STD $BF16" >/dev/null 2>&1 || true   # temporary downloads
+    "ollama serve >/dev/null 2>&1 & sleep 3; ollama rm $STD $BF16" >/dev/null 2>&1 || true
+  else echo "Run not complete: kept $STD and $BF16 for the next try (CLEAN=1 ./run_bench_quality.sh removes them)."; fi
   rm -rf "$DATA/bench-kld" 2>/dev/null || sudo rm -rf "$DATA/bench-kld"
   sudo rm -f /run/ai-locked
   docker start ollama >/dev/null
@@ -46,13 +56,14 @@ for m in $Q4 $Q8 $STD $BF16; do docker exec ollama-bench ollama pull "$m"; done
 
 n(){ echo "$1" | tr '/:' '__'; }
 echo "===== MMLU-Pro"
-for m in $Q4 $Q8; do python3 bench_mmlu_pro.py --url $URL --model "$m" --per-subject 50 --out "$OUT/mmlu_pro_$(n $m).json"; done
+for m in $Q4 $Q8; do python3 bench_mmlu_pro.py --url $URL --model "$m" --per-subject 50 --out "$OUT/mmlu_pro_$(n $m).json" || echo "FAILED: MMLU-Pro $m"; done
 echo "===== Refusals (XSTest)"
-for m in $Q4 $STD $Q8; do python3 bench_refusal.py --url $URL --model "$m" --out "$OUT/refusal_$(n $m).json"; done
+for m in $Q4 $STD $Q8; do python3 bench_refusal.py --url $URL --model "$m" --out "$OUT/refusal_$(n $m).json" || echo "FAILED: refusals $m"; done
 
 echo "===== KL divergence (needs both GPUs free)"
 docker rm -f ollama-bench >/dev/null
-./bench_kld.sh "$DATA" "$OUT" "$BF16" "$Q8" "$Q4"
+./bench_kld.sh "$DATA" "$OUT" "$BF16" "$Q8" "$Q4" || echo "FAILED: KL divergence"
+FINISHED=1
 
 python3 summarize.py "$(dirname "$OUT")"
 echo "Results: $(dirname "$OUT")/RESULTS.md"

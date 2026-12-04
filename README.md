@@ -29,9 +29,9 @@ It asks you 4 questions and does the rest. Your passwords never go through the A
 |---|---|---|
 | Model | Qwen3.8 27B abliterated **Q4_K_M** (17.7 GB) | Qwen3.8 27B abliterated **Q8_0** (30 GB) |
 | Quality | Small loss vs the original, rarely noticeable in chat | Practically identical to the original |
-| Context | 128K with voice on, 262K without | 262K (the model's maximum) |
+| Context | 128K | 262K (the model's maximum) |
 | Speed* | ~140 tokens/s | ~90 tokens/s |
-| VRAM used | ~28 GB at 262K | ~40 GB at 262K (split across both cards) |
+| VRAM used | ~26 GB at 128K | ~49 GB at 262K (split across both cards) |
 
 \*Early measurements on 2× 5090. Full benchmarks for both setups: [benchmarks/](benchmarks/).
 

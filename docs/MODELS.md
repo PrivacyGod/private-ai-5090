@@ -42,15 +42,17 @@ It's like music bitrate: the same song and the same length, but at lower quality
 | | Q4 | Q8 |
 |---|---|---|
 | Weights | 17.7 GB | ~30 GB |
-| Total at 64K context | ~22 GB | ~34 GB (est.) |
-| Total at 262K context | ~28 GB | **40 GB** |
-| Fits on one 5090 (32 GB) at 262K? | **yes**, ~4 GB to spare | **no** |
+| One 5090, 128K context | **25.8 GB**, 100% on GPU | doesn't fit |
+| One 5090, 262K context | 29.8 GB, only **69%** on GPU (slow) | doesn't fit |
+| Two 5090s, 262K context | 38.0 GB | **48.8 GB** |
 
-*Measured with the model split across two 5090s. See [benchmarks/](../benchmarks/) for single-card numbers.*
+*Measured with nvidia-smi (whole card, including Ollama's working memory). See [benchmarks/](../benchmarks/).*
+
+**Why 128K and not 262K on one card?** At 262K about a third of the model spills to the CPU and writing drops to a few tokens per second. At 128K (~200 pages) everything stays on the GPU.
 
 **On one 5090, things that eat into the spare memory:**
 - **A monitor plugged into the same card:** 0.5–1.5 GB.
-- **Whisper for voice:** ~4.4 GB at float16. In the 1gpu profile, the installer uses int8 Whisper and 128K context when voice is on.
+- **Whisper for voice:** ~4.4 GB at float16. In the 1gpu profile, the installer uses int8 Whisper when voice is on.
 - If you're tight, `OLLAMA_KV_CACHE_TYPE=q8_0` roughly halves the context memory with almost no quality loss.
 
 **Why not more than 262K?** That's the limit the model was trained for. It can be stretched further (YaRN), but answers get worse far out, and 262K is plenty.
