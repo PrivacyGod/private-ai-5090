@@ -44,6 +44,7 @@
    --socket=<home>/.tailscale-nym/tailscaled.sock
    --port=0
    ```
+   Also set the environment variable `TS_DEBUG_MTU=1200` in the LaunchAgent (`EnvironmentVariables`). Tailscale's normal packet size doesn't fit inside the Nym tunnel; without this, small requests work but the browser's larger ones stall, and the chat page opens but shows "is not valid JSON" instead of answers.
 4. Load it: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.private-ai.tailscale-nym.plist`
 5. **Check:** after a few seconds `TS status` answers (it says "Logged out").
 
@@ -73,6 +74,7 @@ Browsers can't use the userspace Tailscale directly, so a small relay on the Mac
    `echo "127.0.0.1 <full name>  # private-ai nym relay" | sudo tee -a /etc/hosts`
    If `/etc/hosts` already has a line for that name, tell them to remove the old one first.
 5. **Check:** `curl -s -o /dev/null -w '%{http_code}' https://<full name>/` returns `200`.
+6. **Check with the user:** they reload the chat page and send a message. If the page opens but the answer is an error such as "is not valid JSON", confirm `grep TS_DEBUG_MTU ~/.tailscale-nym/tailscaled.log` shows the setting from step 2 was applied.
 
 ### Step 6: final check and handover
 - `curl -s https://api.ipify.org` still shows the Nym IP from step 1: nothing bypasses the VPN.
