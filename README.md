@@ -14,6 +14,8 @@ One script turns an Ubuntu machine with one or two RTX 5090s into a private AI a
 
 No cloud, no telemetry, no API keys, no subscription.
 
+> **Status: beta.** Built and run on one machine with two RTX 5090s. The installer has not yet been tested on a fresh machine; read `install.sh` before you run it, and please report what breaks.
+
 ### 🤖 Don't code? Let your AI install it
 Open an AI assistant that can run commands on the machine (for example [Claude Code](https://claude.com/claude-code)) and say:
 
